@@ -34,6 +34,14 @@ type Skill struct {
 	GitCommit      string `json:"git_commit"`
 	GitPath        string `json:"git_path"`
 	InstallCommand string `json:"install_command"`
+	Files          []File `json:"files"`
+}
+type File struct {
+	Path        string `json:"path"`
+	Checksum    string `json:"checksum"`
+	ContentType string `json:"content_type"`
+	URL         string `json:"url"`
+	SizeBytes   int64  `json:"size_bytes"`
 }
 
 type SearchResult struct {
@@ -48,15 +56,19 @@ type PublishedSkill struct {
 	SourceType   string `json:"source_type"`
 }
 type PublishRequest struct {
-	Slug          string   `json:"slug"`
-	Name          string   `json:"name"`
-	Description   string   `json:"description"`
-	Readme        string   `json:"readme"`
-	Version       string   `json:"version"`
-	Changelog     string   `json:"changelog"`
-	ArchiveBase64 string   `json:"archive_base64"`
-	Tags          []string `json:"tags"`
-	Agents        []string `json:"agents"`
+	Slug        string        `json:"slug"`
+	Name        string        `json:"name"`
+	Description string        `json:"description"`
+	Readme      string        `json:"readme"`
+	Version     string        `json:"version"`
+	Changelog   string        `json:"changelog"`
+	Files       []PublishFile `json:"files"`
+	Tags        []string      `json:"tags"`
+	Agents      []string      `json:"agents"`
+}
+type PublishFile struct {
+	Path          string `json:"path"`
+	ContentBase64 string `json:"content_base64"`
 }
 
 func New(baseURL string) *Client {
