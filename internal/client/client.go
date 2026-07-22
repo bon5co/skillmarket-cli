@@ -64,7 +64,6 @@ type PublishRequest struct {
 	Changelog   string        `json:"changelog"`
 	Files       []PublishFile `json:"files"`
 	Tags        []string      `json:"tags"`
-	Agents      []string      `json:"agents"`
 }
 type PublishFile struct {
 	Path          string `json:"path"`
