@@ -3,10 +3,12 @@
 Open-source installer for skills published at [skillmarket.bon5.co](https://skillmarket.bon5.co).
 
 ```sh
-go install github.com/bon5co/skillmarket-cli/cmd/skillmarket@latest
+curl -fsSL https://raw.githubusercontent.com/bon5co/skillmarket-cli/main/install.sh | sh
 skillmarket search "browser automation"
 skillmarket install author/skill
 ```
+
+Windows users can download the checksummed `.exe` from GitHub Releases or run `go install github.com/bon5co/skillmarket-cli/cmd/skillmarket@latest`.
 
 Skills install to `.agents/skills/<slug>` by default. Select a known agent or an exact location:
 
