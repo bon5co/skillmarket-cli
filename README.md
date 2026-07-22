@@ -18,7 +18,7 @@ skillmarket install author/skill --agent claude
 skillmarket install author/skill --dir ./custom-skills
 ```
 
-The CLI verifies hosted archive checksums and extracts only regular files beneath the destination. Curated Git skills are checked out at the immutable commit inspected by SkillMarket.
+The CLI downloads hosted files individually, verifies every checksum, and writes only safe paths beneath the destination. Curated Git skills are checked out at the immutable commit inspected by SkillMarket.
 
 ## Development
 

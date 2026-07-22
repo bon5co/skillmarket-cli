@@ -74,9 +74,9 @@ func publishCommand(ctx context.Context, c *client.Client, args []string) error 
 	token := set.String("token", env("SKILLMARKET_TOKEN", ""), "personal API token")
 	username := set.String("username", "", "local test username")
 	password := set.String("password", "", "local test password")
-	archivePath, flagArgs, err := operand(args)
+	directory, flagArgs, err := operand(args)
 	if err != nil {
-		return errorsNew("usage: skillmarket publish <skill.zip> --name NAME --slug SLUG --description TEXT [--version 1.0.0] [--token TOKEN]")
+		return errorsNew("usage: skillmarket publish <directory> --name NAME --slug SLUG --description TEXT [--version 1.0.0] [--token TOKEN]")
 	}
 	if err := set.Parse(flagArgs); err != nil {
 		return err
@@ -96,14 +96,11 @@ func publishCommand(ctx context.Context, c *client.Client, args []string) error 
 			return err
 		}
 	}
-	body, err := os.ReadFile(archivePath)
+	files, err := publishFiles(directory)
 	if err != nil {
-		return fmt.Errorf("read archive: %w", err)
+		return err
 	}
-	if len(body) > 10<<20 {
-		return errorsNew("archive exceeds 10 MiB")
-	}
-	published, err := c.Publish(ctx, *token, client.PublishRequest{Slug: *slug, Name: *name, Description: *description, Version: *version, ArchiveBase64: base64.StdEncoding.EncodeToString(body), Tags: splitCSV(*tags), Agents: splitCSV(*agents)})
+	published, err := c.Publish(ctx, *token, client.PublishRequest{Slug: *slug, Name: *name, Description: *description, Version: *version, Files: files, Tags: splitCSV(*tags), Agents: splitCSV(*agents)})
 	if err != nil {
 		return err
 	}
@@ -129,10 +126,73 @@ func operand(args []string) (string, []string, error) {
 		break
 	}
 	if valueIndex < 0 {
-		return "", nil, errorsNew("missing archive path")
+		return "", nil, errorsNew("missing skill directory")
 	}
 	flags := append(append([]string{}, args[:valueIndex]...), args[valueIndex+1:]...)
 	return args[valueIndex], flags, nil
+}
+
+func publishFiles(root string) ([]client.PublishFile, error) {
+	info, err := os.Stat(root)
+	if err != nil {
+		return nil, err
+	}
+	if !info.IsDir() {
+		return nil, errorsNew("publish target must be a directory")
+	}
+	var files []client.PublishFile
+	var total int64
+	err = filepath.WalkDir(root, func(path string, entry os.DirEntry, walkErr error) error {
+		if walkErr != nil {
+			return walkErr
+		}
+		rel, err := filepath.Rel(root, path)
+		if err != nil {
+			return err
+		}
+		if rel == ".git" || strings.HasPrefix(rel, ".git"+string(filepath.Separator)) {
+			if entry.IsDir() {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		info, err := entry.Info()
+		if err != nil {
+			return err
+		}
+		if info.Mode()&os.ModeSymlink != 0 {
+			return fmt.Errorf("skill contains symlink %q", rel)
+		}
+		if entry.IsDir() {
+			return nil
+		}
+		if !info.Mode().IsRegular() {
+			return fmt.Errorf("skill contains special file %q", rel)
+		}
+		if info.Size() > 10<<20 {
+			return fmt.Errorf("file %q exceeds size limit", rel)
+		}
+		total += info.Size()
+		if total > 25<<20 {
+			return errorsNew("skill exceeds 25 MiB total limit")
+		}
+		if len(files) >= 200 {
+			return errorsNew("skill exceeds 200 file limit")
+		}
+		body, err := os.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		files = append(files, client.PublishFile{Path: filepath.ToSlash(rel), ContentBase64: base64.StdEncoding.EncodeToString(body)})
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	if len(files) == 0 {
+		return nil, errorsNew("skill directory is empty")
+	}
+	return files, nil
 }
 func splitCSV(value string) []string {
 	var out []string
@@ -211,7 +271,7 @@ func destinationParent(dir, agent string) (string, error) {
 }
 
 func usage() error {
-	fmt.Println("SkillMarket CLI\n\n  skillmarket search <need>\n  skillmarket install <author/slug> [--agent codex|claude] [--dir path]\n  skillmarket publish <skill.zip> --name NAME --slug SLUG --description TEXT\n  skillmarket version")
+	fmt.Println("SkillMarket CLI\n\n  skillmarket search <need>\n  skillmarket install <author/slug> [--agent codex|claude] [--dir path]\n  skillmarket publish <directory> --name NAME --slug SLUG --description TEXT\n  skillmarket version")
 	return nil
 }
 func env(key, fallback string) string {
