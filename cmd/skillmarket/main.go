@@ -70,7 +70,6 @@ func publishCommand(ctx context.Context, c *client.Client, args []string) error 
 	description := set.String("description", "", "skill description")
 	version := set.String("version", "1.0.0", "skill version")
 	tags := set.String("tags", "", "comma-separated tags")
-	agents := set.String("agents", "", "comma-separated supported agents")
 	token := set.String("token", env("SKILLMARKET_TOKEN", ""), "personal API token")
 	username := set.String("username", "", "local test username")
 	password := set.String("password", "", "local test password")
@@ -100,7 +99,7 @@ func publishCommand(ctx context.Context, c *client.Client, args []string) error 
 	if err != nil {
 		return err
 	}
-	published, err := c.Publish(ctx, *token, client.PublishRequest{Slug: *slug, Name: *name, Description: *description, Version: *version, Files: files, Tags: splitCSV(*tags), Agents: splitCSV(*agents)})
+	published, err := c.Publish(ctx, *token, client.PublishRequest{Slug: *slug, Name: *name, Description: *description, Version: *version, Files: files, Tags: splitCSV(*tags)})
 	if err != nil {
 		return err
 	}
