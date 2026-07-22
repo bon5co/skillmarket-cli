@@ -13,6 +13,8 @@ import (
 	"github.com/bon5co/skillmarket-cli/internal/install"
 )
 
+var version = "dev"
+
 func main() {
 	if err := run(); err != nil {
 		fmt.Fprintln(os.Stderr, "skillmarket:", err)
@@ -34,6 +36,9 @@ func run() error {
 	defer stop()
 	c := client.New(*apiURL)
 	switch args[0] {
+	case "version", "--version":
+		fmt.Println("skillmarket", version)
+		return nil
 	case "search":
 		if len(args) < 2 {
 			return errorsNew("usage: skillmarket search <need>")
@@ -122,7 +127,7 @@ func destinationParent(dir, agent string) (string, error) {
 }
 
 func usage() error {
-	fmt.Println("SkillMarket CLI\n\n  skillmarket search <need>\n  skillmarket install <author/slug> [--agent codex|claude] [--dir path]")
+	fmt.Println("SkillMarket CLI\n\n  skillmarket search <need>\n  skillmarket install <author/slug> [--agent codex|claude] [--dir path]\n  skillmarket version")
 	return nil
 }
 func env(key, fallback string) string {
