@@ -54,6 +54,8 @@ func run() error {
 		return nil
 	case "install":
 		return installCommand(ctx, c, args[1:])
+	case "install-set":
+		return installSetCommand(ctx, c, args[1:])
 	case "publish":
 		return publishCommand(ctx, c, args[1:])
 	case "help", "--help", "-h":
@@ -61,6 +63,38 @@ func run() error {
 	default:
 		return fmt.Errorf("unknown command %q", args[0])
 	}
+}
+
+func installSetCommand(ctx context.Context, c *client.Client, args []string) error {
+	set := flag.NewFlagSet("install-set", flag.ContinueOnError)
+	dir := set.String("dir", "", "parent directory")
+	agent := set.String("agent", "", "target agent: codex or claude")
+	ref, flags, err := operand(args)
+	if err != nil {
+		return errorsNew("usage: skillmarket install-set <author/skillset> [--agent codex|claude] [--dir path]")
+	}
+	if err := set.Parse(flags); err != nil {
+		return err
+	}
+	parts := strings.Split(ref, "/")
+	if len(parts) != 2 {
+		return errorsNew("skillset must be author/slug")
+	}
+	parent, err := destinationParent(*dir, *agent)
+	if err != nil {
+		return err
+	}
+	collection, err := c.Skillset(ctx, parts[0], parts[1])
+	if err != nil {
+		return err
+	}
+	if err := install.Skillset(ctx, collection, parent); err != nil {
+		return err
+	}
+	for _, member := range collection.Skills {
+		fmt.Printf("Installed %s/%s %s to %s\n", member.Author, member.Slug, member.Version, filepath.Join(parent, member.Slug))
+	}
+	return nil
 }
 
 func publishCommand(ctx context.Context, c *client.Client, args []string) error {
@@ -270,7 +304,7 @@ func destinationParent(dir, agent string) (string, error) {
 }
 
 func usage() error {
-	fmt.Println("SkillMarket CLI\n\n  skillmarket search <need>\n  skillmarket install <author/slug> [--agent codex|claude] [--dir path]\n  skillmarket publish <directory> --name NAME --slug SLUG --description TEXT\n  skillmarket version")
+	fmt.Println("SkillMarket CLI\n\n  skillmarket search <need>\n  skillmarket install <author/slug> [--agent codex|claude] [--dir path]\n  skillmarket install-set <author/skillset> [--agent codex|claude] [--dir path]\n  skillmarket publish <directory> --name NAME --slug SLUG --description TEXT\n  skillmarket version")
 	return nil
 }
 func env(key, fallback string) string {

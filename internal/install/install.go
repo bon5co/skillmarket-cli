@@ -50,6 +50,55 @@ func Skill(ctx context.Context, skill *client.Skill, destination string, httpCli
 	return os.Rename(stage, destination)
 }
 
+func Skillset(ctx context.Context, set *client.Skillset, parent string) error {
+	for _, m := range set.Skills {
+		destination := filepath.Join(parent, m.Slug)
+		if _, err := os.Stat(destination); err == nil {
+			return fmt.Errorf("destination already exists: %s", destination)
+		} else if !errors.Is(err, os.ErrNotExist) {
+			return err
+		}
+	}
+	if err := os.MkdirAll(parent, 0o755); err != nil {
+		return err
+	}
+	checkout, err := os.MkdirTemp(parent, ".skillmarket-set-")
+	if err != nil {
+		return err
+	}
+	defer os.RemoveAll(checkout)
+	if err := run(ctx, "git", "clone", "--quiet", "--filter=blob:none", "--no-checkout", set.GitURL, checkout); err != nil {
+		return err
+	}
+	if err := run(ctx, "git", "-C", checkout, "checkout", "--quiet", "--detach", set.CurrentCommit); err != nil {
+		return err
+	}
+	for _, m := range set.Skills {
+		clean := filepath.Clean(filepath.FromSlash(m.GitPath))
+		if filepath.IsAbs(clean) || clean == ".." || strings.HasPrefix(clean, ".."+string(filepath.Separator)) {
+			return fmt.Errorf("unsafe skill path %q", m.GitPath)
+		}
+		source := filepath.Join(checkout, clean)
+		stage, err := os.MkdirTemp(parent, ".skillmarket-")
+		if err != nil {
+			return err
+		}
+		if err := copyTree(source, stage); err != nil {
+			os.RemoveAll(stage)
+			return err
+		}
+		if _, err := os.Stat(filepath.Join(stage, "SKILL.md")); err != nil {
+			os.RemoveAll(stage)
+			return fmt.Errorf("%s does not contain root SKILL.md", m.Slug)
+		}
+		if err := os.Rename(stage, filepath.Join(parent, m.Slug)); err != nil {
+			os.RemoveAll(stage)
+			return err
+		}
+	}
+	return nil
+}
+
 func hosted(ctx context.Context, skill *client.Skill, stage string, httpClient *http.Client) error {
 	if len(skill.Files) == 0 {
 		return errors.New("registry did not return skill files")
