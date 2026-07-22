@@ -50,6 +50,26 @@ type SearchResult struct {
 		Name, Description, Author, Slug, Version, CanonicalURL, InstallCommand string
 	} `json:"items"`
 }
+type Skillset struct {
+	ID            string           `json:"id"`
+	Author        string           `json:"author"`
+	Slug          string           `json:"slug"`
+	Name          string           `json:"name"`
+	Description   string           `json:"description"`
+	GitURL        string           `json:"git_url"`
+	DefaultBranch string           `json:"default_branch"`
+	CurrentCommit string           `json:"current_commit"`
+	SourceStars   int64            `json:"source_stars"`
+	Skills        []SkillsetMember `json:"skills"`
+}
+type SkillsetMember struct {
+	Name        string `json:"name"`
+	Description string `json:"description"`
+	Author      string `json:"author"`
+	Slug        string `json:"slug"`
+	Version     string `json:"version"`
+	GitPath     string `json:"git_path"`
+}
 type PublishedSkill struct {
 	ID           string `json:"id"`
 	CanonicalURL string `json:"canonical_url"`
@@ -84,6 +104,11 @@ func (c *Client) Download(ctx context.Context, author, slug string) (*Skill, err
 	var out Skill
 	path := "/api/v1/skills/" + url.PathEscape(author) + "/" + url.PathEscape(slug) + "/download"
 	err := c.do(ctx, http.MethodPost, path, bytes.NewReader(nil), &out)
+	return &out, err
+}
+func (c *Client) Skillset(ctx context.Context, author, slug string) (*Skillset, error) {
+	var out Skillset
+	err := c.do(ctx, http.MethodGet, "/api/v1/skillsets/"+url.PathEscape(author)+"/"+url.PathEscape(slug), nil, &out)
 	return &out, err
 }
 
