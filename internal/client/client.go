@@ -42,6 +42,22 @@ type SearchResult struct {
 		Name, Description, Author, Slug, Version, CanonicalURL, InstallCommand string
 	} `json:"items"`
 }
+type PublishedSkill struct {
+	ID           string `json:"id"`
+	CanonicalURL string `json:"canonical_url"`
+	SourceType   string `json:"source_type"`
+}
+type PublishRequest struct {
+	Slug          string   `json:"slug"`
+	Name          string   `json:"name"`
+	Description   string   `json:"description"`
+	Readme        string   `json:"readme"`
+	Version       string   `json:"version"`
+	Changelog     string   `json:"changelog"`
+	ArchiveBase64 string   `json:"archive_base64"`
+	Tags          []string `json:"tags"`
+	Agents        []string `json:"agents"`
+}
 
 func New(baseURL string) *Client {
 	return &Client{BaseURL: strings.TrimRight(baseURL, "/"), HTTP: &http.Client{Timeout: 30 * time.Second}}
@@ -60,7 +76,30 @@ func (c *Client) Download(ctx context.Context, author, slug string) (*Skill, err
 	return &out, err
 }
 
+func (c *Client) LocalToken(ctx context.Context, username, password string) (string, error) {
+	payload, _ := json.Marshal(map[string]string{"username": username, "password": password, "name": "SkillMarket CLI local test"})
+	var out struct {
+		Token string `json:"token"`
+	}
+	if err := c.do(ctx, http.MethodPost, "/api/v1/auth/local-token", bytes.NewReader(payload), &out); err != nil {
+		return "", err
+	}
+	return out.Token, nil
+}
+func (c *Client) Publish(ctx context.Context, token string, input PublishRequest) (*PublishedSkill, error) {
+	payload, err := json.Marshal(input)
+	if err != nil {
+		return nil, err
+	}
+	var out PublishedSkill
+	err = c.doAuth(ctx, http.MethodPost, "/api/v1/skills", bytes.NewReader(payload), token, &out)
+	return &out, err
+}
+
 func (c *Client) do(ctx context.Context, method, path string, body *bytes.Reader, out any) error {
+	return c.doAuth(ctx, method, path, body, "", out)
+}
+func (c *Client) doAuth(ctx context.Context, method, path string, body *bytes.Reader, token string, out any) error {
 	var reqBody io.Reader = http.NoBody
 	if body != nil {
 		reqBody = body
@@ -70,6 +109,12 @@ func (c *Client) do(ctx context.Context, method, path string, body *bytes.Reader
 		return err
 	}
 	req.Header.Set("Accept", "application/json")
+	if body != nil {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	if token != "" {
+		req.Header.Set("Authorization", "Bearer "+token)
+	}
 	resp, err := c.HTTP.Do(req)
 	if err != nil {
 		return fmt.Errorf("contact SkillMarket: %w", err)
